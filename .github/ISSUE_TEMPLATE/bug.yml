@@ -1,0 +1,35 @@
+name: Bug
+description: สิ่งที่ทำงานไม่ถูกต้อง
+title: "bug: "
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: เกิดอะไรขึ้น
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: ขั้นตอนทำให้เกิดซ้ำ
+      value: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: ควรเป็นอย่างไร
+  - type: dropdown
+    id: device
+    attributes:
+      label: อุปกรณ์ / เบราว์เซอร์
+      multiple: true
+      options: ["Chrome desktop", "Edge desktop", "Chrome Android", "Safari iOS", "อื่นๆ"]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console log / screenshot
+      render: text

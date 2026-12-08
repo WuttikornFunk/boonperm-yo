@@ -1,0 +1,40 @@
+{
+  "id": "core.w1",
+  "track": "core",
+  "title": "โลกที่ 1: พยัญชนะท้าย",
+  "titleEn": "Final sounds",
+  "order": 1,
+  "unlock": { "requires": [] },
+  "rewardRank": "speaker",
+  "stages": [
+    {
+      "id": "core.w1.s1",
+      "title": "เสียง -t / -d ท้ายคำ",
+      "focusPhonemes": ["t", "d"],
+      "tip": "คนไทยมักกลืนเสียงท้าย ลองแตะลิ้นที่ปุ่มเหงือกแล้วปล่อยลมเบาๆ",
+      "steps": [
+        {
+          "type": "listen-match",
+          "items": [
+            { "id": "lm1", "pair": ["bet", "bed"], "answer": "bed" },
+            { "id": "lm2", "pair": ["write", "ride"], "answer": "write" }
+          ]
+        },
+        {
+          "type": "word-drill",
+          "passScore": 75,
+          "items": [
+            { "id": "wd1", "text": "cat", "th": "แมว" },
+            { "id": "wd2", "text": "need", "th": "ต้องการ" }
+          ]
+        },
+        {
+          "type": "shadow",
+          "passScore": 70,
+          "voice": "af_heart",
+          "items": [{ "id": "sh1", "text": "I need to check the code.", "th": "ฉันต้องเช็กโค้ด" }]
+        }
+      ]
+    }
+  ]
+}

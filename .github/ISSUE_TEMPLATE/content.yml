@@ -1,0 +1,33 @@
+name: Content (บทเรียน)
+description: เพิ่ม/แก้เนื้อหาด่าน คำ ประโยค ฉาก หรือข้อสอบ
+title: "content: "
+labels: ["type:content", "area:content"]
+body:
+  - type: input
+    id: target
+    attributes:
+      label: Track / World / Stage
+      placeholder: core / w1 / s2
+    validations:
+      required: true
+  - type: input
+    id: phonemes
+    attributes:
+      label: เสียงที่ฝึก
+      placeholder: "θ ð"
+  - type: textarea
+    id: plan
+    attributes:
+      label: ปริมาณเนื้อหา
+      value: |
+        - listen-match: 6 คู่
+        - word-drill: 8 คำ
+        - shadow: 5 ประโยค
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: ตรวจก่อนส่ง
+      options:
+        - label: อ่านออกเสียงทุกประโยคแล้ว เป็นธรรมชาติ
+        - label: ผ่าน npm run validate-content
+        - label: ไม่มีเนื้อหาติดลิขสิทธิ์ (ประโยคจาก Tatoeba ใส่เครดิตแล้ว)
