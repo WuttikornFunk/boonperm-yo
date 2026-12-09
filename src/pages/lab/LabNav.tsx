@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 const LINKS = [
   { to: '/lab/tts', label: 'TTS (Kokoro)' },
   { to: '/lab/record', label: 'อัดเสียง' },
+  { to: '/lab/phoneme', label: 'หน่วยเสียง' },
 ];
 
 /** เมนูย่อยของหน้าห้องทดลอง */

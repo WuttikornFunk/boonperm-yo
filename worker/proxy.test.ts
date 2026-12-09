@@ -10,6 +10,12 @@ describe('upstreamUrl', () => {
     );
   });
 
+  it('แมปเส้นทางของโมเดลแยกหน่วยเสียง', () => {
+    expect(upstreamUrl(`${BASE}/hf/robg/speako-phoneme-recognizer/resolve/main/onnx/model_quantized.onnx`)).toBe(
+      'https://huggingface.co/robg/speako-phoneme-recognizer/resolve/main/onnx/model_quantized.onnx',
+    );
+  });
+
   it('ส่งต่อ query string', () => {
     expect(upstreamUrl(`${BASE}/hf/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/af_heart.bin?x=1`)).toBe(
       'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/af_heart.bin?x=1',
