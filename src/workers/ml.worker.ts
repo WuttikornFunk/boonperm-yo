@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import './installHfProxy'; // ต้องอยู่ก่อน import kokoro-js
 import * as Comlink from 'comlink';
 import { KokoroTTS } from 'kokoro-js';
 import type { HubProgressEvent } from '@/services/tts/progress';
