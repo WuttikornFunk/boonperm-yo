@@ -33,3 +33,11 @@ export async function resampleTo16kMono(decoded: AudioBuffer): Promise<Float32Ar
   const rendered = await offline.startRendering();
   return new Float32Array(rendered.getChannelData(0));
 }
+
+/** แปลงเสียง PCM mono ที่ sample rate ใดๆ (เช่น 24 kHz จาก Kokoro) เป็น 16 kHz mono */
+export async function pcmTo16kMono(samples: Float32Array, sampleRate: number): Promise<Float32Array> {
+  if (sampleRate === TARGET_SAMPLE_RATE) return samples;
+  const buffer = new AudioBuffer({ length: samples.length, sampleRate, numberOfChannels: 1 });
+  buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+  return resampleTo16kMono(buffer);
+}
