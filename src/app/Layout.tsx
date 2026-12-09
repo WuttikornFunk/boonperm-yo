@@ -9,6 +9,7 @@ export function Layout() {
           <Link to="/">แผนที่</Link>
           <Link to="/me">โปรไฟล์</Link>
           <Link to="/settings">ตั้งค่า</Link>
+          <Link to="/lab/tts">Lab</Link>
         </nav>
       </header>
       <main className="mx-auto max-w-3xl p-6">
