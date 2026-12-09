@@ -3,6 +3,7 @@ import { KokoroTtsEngine } from '@/services/tts/kokoro';
 import { audioDurationSec, realTimeFactor } from '@/services/tts/metrics';
 import type { TtsDevice, TtsProgress, TtsVoice } from '@/services/tts/types';
 import { playPcm } from '@/services/audio/play';
+import { LabNav } from './LabNav';
 
 const DEFAULT_VOICES = ['af_heart', 'am_michael', 'bf_emma', 'bm_george'];
 
@@ -63,6 +64,7 @@ export function TtsLabPage() {
 
   return (
     <section className="space-y-4">
+      <LabNav />
       <h1 className="text-2xl font-bold">ห้องทดลอง: Kokoro TTS</h1>
       <p className="text-sm text-slate-400">
         Spike สำหรับ issue #8 — ทดสอบว่า Kokoro รันใน Web Worker ได้ ฟังเสียง 4 แบบ แล้วบันทึกผลที่ docs/decisions/001-tts-voices.md

@@ -1,0 +1,118 @@
+import { peakLevel, resampleTo16kMono, TARGET_SAMPLE_RATE } from './resample';
+
+/** อัดได้ไม่เกินกี่ ms ต่อครั้ง (docs/05 §3) */
+export const MAX_RECORD_MS = 15_000;
+
+const MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+
+/** เลือกรูปแบบไฟล์ที่เบราว์เซอร์รองรับ (Chrome/Edge = webm, Safari = mp4) ไม่เจอให้เบราว์เซอร์เลือกเอง */
+export function pickMimeType(isSupported: (type: string) => boolean): string | undefined {
+  return MIME_CANDIDATES.find(isSupported);
+}
+
+export interface RecordingResult {
+  audio: Float32Array;
+  sampleRate: number;
+  durationSec: number;
+  /** แอมพลิจูดสูงสุด 0–1 ถ้าต่ำมากแปลว่าไมค์ไม่ได้เสียง */
+  peak: number;
+}
+
+export class AudioRecorder {
+  private stream: MediaStream | null = null;
+  private rec: MediaRecorder | null = null;
+  private chunks: Blob[] = [];
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private result: Promise<RecordingResult> | null = null;
+  private startedAt = 0;
+
+  get isRecording(): boolean {
+    return this.rec?.state === 'recording';
+  }
+
+  get elapsedMs(): number {
+    return this.isRecording ? Date.now() - this.startedAt : 0;
+  }
+
+  /** ขอสิทธิ์ไมค์แล้วเริ่มอัด ครบ MAX_RECORD_MS จะหยุดเองแล้วเรียก onLimit (จากนั้นเรียก stop() เพื่อรับผล) */
+  async start(opts: { onLimit?: () => void } = {}): Promise<void> {
+    if (this.isRecording) throw new Error('กำลังอัดเสียงอยู่แล้ว');
+    this.cleanup();
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      const e = new Error('mediaDevices unavailable');
+      e.name = 'SecurityError';
+      throw e;
+    }
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true },
+    });
+
+    const mimeType = pickMimeType((t) => MediaRecorder.isTypeSupported(t));
+    const rec = new MediaRecorder(this.stream, mimeType ? { mimeType } : undefined);
+    this.rec = rec;
+    this.chunks = [];
+    rec.ondataavailable = (e) => {
+      if (e.data.size > 0) this.chunks.push(e.data);
+    };
+    rec.start();
+    this.startedAt = Date.now();
+
+    this.timer = setTimeout(() => {
+      void this.stop().catch(() => {}); // ผลลัพธ์ยังรับได้จาก stop() ครั้งถัดไป (memoized)
+      opts.onLimit?.();
+    }, MAX_RECORD_MS);
+  }
+
+  /** หยุดอัด แล้วคืนเสียง 16 kHz mono (เรียกซ้ำได้ ได้ผลเดิม) */
+  stop(): Promise<RecordingResult> {
+    if (!this.rec) return Promise.reject(new Error('ยังไม่ได้เริ่มอัดเสียง'));
+    this.result ??= this.finish(this.rec);
+    return this.result;
+  }
+
+  /** ยกเลิกทุกอย่างโดยไม่เอาผล (ใช้ตอนปิดหน้า) */
+  dispose(): void {
+    if (this.rec && this.rec.state !== 'inactive') {
+      this.rec.onstop = null;
+      this.rec.stop();
+    }
+    this.cleanup();
+  }
+
+  private async finish(rec: MediaRecorder): Promise<RecordingResult> {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+
+    const stopped = new Promise<void>((resolve) => {
+      rec.onstop = () => resolve();
+    });
+    if (rec.state !== 'inactive') rec.stop();
+    await stopped;
+    this.releaseStream();
+
+    const blob = new Blob(this.chunks, { type: rec.mimeType });
+    const ctx = new AudioContext();
+    try {
+      const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+      const audio = await resampleTo16kMono(decoded);
+      return { audio, sampleRate: TARGET_SAMPLE_RATE, durationSec: audio.length / TARGET_SAMPLE_RATE, peak: peakLevel(audio) };
+    } finally {
+      void ctx.close();
+    }
+  }
+
+  private releaseStream(): void {
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = null;
+  }
+
+  private cleanup(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.releaseStream();
+    this.rec = null;
+    this.result = null;
+    this.chunks = [];
+  }
+}

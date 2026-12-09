@@ -4,6 +4,7 @@ import { MapPage } from '@/pages/MapPage';
 import { MePage } from '@/pages/MePage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { TtsLabPage } from '@/pages/lab/TtsLabPage';
+import { RecordLabPage } from '@/pages/lab/RecordLabPage';
 
 export const router = createBrowserRouter([
   {
@@ -13,6 +14,7 @@ export const router = createBrowserRouter([
       { path: '/me', element: <MePage /> },
       { path: '/settings', element: <SettingsPage /> },
       { path: '/lab/tts', element: <TtsLabPage /> },
+      { path: '/lab/record', element: <RecordLabPage /> },
     ],
   },
 ]);
