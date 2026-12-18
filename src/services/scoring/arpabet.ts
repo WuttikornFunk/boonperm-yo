@@ -53,6 +53,11 @@ const BASE: Readonly<Record<string, readonly string[]>> = {
 /** รหัส ARPAbet 39 ตัว (ไม่รวมเลข stress) */
 export const ARPABET_BASE_CODES: readonly string[] = Object.keys(BASE);
 
+const VOWEL_CODES = ['AA', 'AE', 'AH', 'AO', 'AW', 'AY', 'EH', 'ER', 'EY', 'IH', 'IY', 'OW', 'OY', 'UH', 'UW'];
+
+/** สัญลักษณ์ที่เป็นสระ (รวม ə ของ AH0 และส่วนของสระประสม) — ที่เหลือคือพยัญชนะ */
+export const VOWEL_SYMBOLS: ReadonlySet<string> = new Set([...VOWEL_CODES.flatMap((c) => BASE[c]!), 'ə']);
+
 /** สัญลักษณ์ที่เคยเห็นจากโมเดลจริงแล้ว (19 ตัว, เอกสาร 002) */
 export const VERIFIED_SYMBOLS: ReadonlySet<string> = new Set([
   'l', 's', 'ɪ', 'i', 'k', 'z', 'p', 't', 'ɑ', 'ə', 'ɛ', 'ʧ', 'a', 'n', 'ð', 'ŋ', 'ɝ', 'ʃ', 'θ',
