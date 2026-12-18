@@ -1,3 +1,4 @@
+import { SCORING } from '../../../game/config';
 import type { AlignOpType } from './align';
 
 /** คะแนน (0–1) ของหน่วยเสียงตามชนิดผลเทียบ — ins ไม่มีหน่วยเสียงที่ควรเป็นจึงไม่อยู่ในตารางนี้ */
@@ -19,19 +20,22 @@ export type ScoringOptions = Partial<Omit<ScoringConfig, 'phonemeScore'>> & {
   phonemeScore?: Partial<PhonemeScoreTable>;
 };
 
-/** ค่าเริ่มต้นตาม docs/05 §2.7 — ต้องปรับเทียบกับเสียงจริงใน #14 */
+/** ค่าเริ่มต้นตาม docs/05 §2.7 — ตัวเลขอยู่ที่ src/game/config.ts (SCORING) ตามกฎ CLAUDE.md ข้อ 4 */
 export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
-  phonemeScore: { match: 1, equiv: 1, near: 0.5, sub: 0, del: 0 },
-  insertionPenalty: 0.1,
-  spokenThreshold: 1 / 3,
-  accuracyWeight: 0.8,
-  completenessWeight: 0.2,
+  ...SCORING,
+  phonemeScore: { ...SCORING.phonemeScore },
 };
 
+/** ตัดคีย์ที่เป็น undefined ออก เพื่อไม่ให้ทับค่าเริ่มต้นจนกลายเป็น NaN */
+function defined<T extends object>(o: T | undefined): Partial<T> {
+  return Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
+
 export function resolveConfig(options: ScoringOptions = {}): ScoringConfig {
+  const { phonemeScore, ...rest } = options;
   return {
     ...DEFAULT_SCORING_CONFIG,
-    ...options,
-    phonemeScore: { ...DEFAULT_SCORING_CONFIG.phonemeScore, ...options.phonemeScore },
+    ...defined(rest),
+    phonemeScore: { ...DEFAULT_SCORING_CONFIG.phonemeScore, ...defined(phonemeScore) },
   };
 }

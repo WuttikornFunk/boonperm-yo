@@ -46,6 +46,9 @@ describe('feedbackForOp: กลืนเสียงท้ายคำ', () => {
   it('เสียงพิเศษท้ายคำหาย (เช่น v) ใช้คำแนะนำเรื่องเสียงท้ายก่อน', () => {
     expect(feedbackForOp(del('v'), end)!.kind).toBe('final-drop');
   });
+  it('สระ ɝ ท้ายคำหายก็ไม่ใช่เรื่องกลืนเสียงท้าย (ใช้ชุดสระจากตาราง arpabet)', () => {
+    expect(feedbackForOp(del('ɝ'), end)!.kind).toBe('generic');
+  });
   it('สระท้ายคำหาย ไม่ใช่เรื่องกลืนเสียงท้าย → ข้อความกลางๆ', () => {
     const tip = feedbackForOp(del('i'), end)!;
     expect(tip.kind).toBe('generic');

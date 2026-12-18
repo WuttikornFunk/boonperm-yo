@@ -1,11 +1,12 @@
+import { VOWEL_SYMBOLS } from '../arpabet';
 import type { AlignOp } from './align';
 
-export type FeedbackKind = 'sound' | 'final-drop' | 'generic';
+export type FeedbackKind = 'sound' | 'final-drop' | 'generic' | 'not-spoken';
 
 export interface FeedbackTip {
   word: string;
-  /** หน่วยเสียงที่ควรเป็น */
-  expected: string;
+  /** หน่วยเสียงที่ควรเป็น (null = คำทั้งคำไม่ได้พูด) */
+  expected: string | null;
   /** หน่วยเสียงที่ได้ยิน (null = ไม่ได้ยินเลย) */
   heard: string | null;
   kind: FeedbackKind;
@@ -23,8 +24,6 @@ const SOUND_HINTS: Readonly<Record<string, string>> = {
 };
 
 const FINAL_DROP_HINT = 'อย่ากลืนเสียงท้าย';
-
-const VOWELS: ReadonlySet<string> = new Set(['ɑ', 'æ', 'ʌ', 'ə', 'ɔ', 'a', 'ʊ', 'ɛ', 'ɝ', 'e', 'ɪ', 'i', 'o', 'u']);
 
 export interface FeedbackContext {
   word: string;
@@ -49,8 +48,13 @@ export function feedbackForOp(op: AlignOp, ctx: FeedbackContext): FeedbackTip | 
     text: hint === undefined ? `${ctx.word}: ${what}` : `${ctx.word}: ${what} — ${hint}`,
   });
 
-  if (op.type === 'del' && ctx.isFinal && !VOWELS.has(expected)) return make('final-drop', FINAL_DROP_HINT);
+  if (op.type === 'del' && ctx.isFinal && !VOWEL_SYMBOLS.has(expected)) return make('final-drop', FINAL_DROP_HINT);
   const hint = Object.hasOwn(SOUND_HINTS, expected) ? SOUND_HINTS[expected] : undefined;
   if (hint !== undefined) return make('sound', hint);
   return make('generic');
+}
+
+/** คำที่ไม่ได้พูดเลย: tip เดียวแทนที่จะไล่ทุกหน่วยเสียง */
+export function notSpokenTip(word: string): FeedbackTip {
+  return { word, expected: null, heard: null, kind: 'not-spoken', text: `${word}: ไม่ได้ยินคำนี้ ลองพูดอีกครั้ง` };
 }

@@ -3,6 +3,7 @@ import {
   ARPABET_BASE_CODES,
   UNVERIFIED_SYMBOLS,
   VERIFIED_SYMBOLS,
+  VOWEL_SYMBOLS,
   arpabetToModel,
   equivalenceClass,
   normalizeModelOutput,
@@ -74,6 +75,20 @@ describe('สัญลักษณ์ที่ยืนยันแล้ว / �
     for (const s of UNVERIFIED_SYMBOLS) expect(VERIFIED_SYMBOLS.has(s)).toBe(false);
     for (const s of produced) expect(VERIFIED_SYMBOLS.has(s) || UNVERIFIED_SYMBOLS.has(s)).toBe(true);
     for (const s of VERIFIED_SYMBOLS) expect(produced.has(s)).toBe(true);
+  });
+});
+
+describe('VOWEL_SYMBOLS', () => {
+  it('สระ (รวม ə และส่วนของสระประสม) อยู่ในชุด พยัญชนะไม่อยู่', () => {
+    for (const v of ['i', 'ɪ', 'ɛ', 'æ', 'ɑ', 'ɔ', 'ʌ', 'ə', 'ɝ', 'u', 'ʊ', 'a', 'e', 'o']) expect(VOWEL_SYMBOLS.has(v)).toBe(true);
+    for (const c of ['p', 's', 'ŋ', 'ʧ', 'ʤ', 'ð', 'ɹ', 'j', 'w', 'h']) expect(VOWEL_SYMBOLS.has(c)).toBe(false);
+  });
+  it('รหัส ARPAbet ที่เป็นสระทั้งหมดให้สัญลักษณ์สระล้วน และพยัญชนะให้พยัญชนะล้วน', () => {
+    const vowelCodes = new Set(['AA', 'AE', 'AH', 'AO', 'AW', 'AY', 'EH', 'ER', 'EY', 'IH', 'IY', 'OW', 'OY', 'UH', 'UW']);
+    for (const c of ARPABET_BASE_CODES) {
+      const allVowel = arpabetToModel(c).every((s) => VOWEL_SYMBOLS.has(s));
+      expect(allVowel).toBe(vowelCodes.has(c));
+    }
   });
 });
 

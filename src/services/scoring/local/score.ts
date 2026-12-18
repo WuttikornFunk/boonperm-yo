@@ -1,6 +1,6 @@
 import type { AssessmentResult, WordScore } from '../types';
 import type { WordAlignment } from './align';
-import { feedbackForOp } from './feedback-th';
+import { feedbackForOp, notSpokenTip } from './feedback-th';
 import type { FeedbackTip } from './feedback-th';
 import { resolveConfig } from './scoringConfig';
 import type { PhonemeScoreTable, ScoringOptions } from './scoringConfig';
@@ -27,6 +27,7 @@ export function scoreAlignment(groups: readonly WordAlignment[], options: Scorin
   const words: ScoredWord[] = [];
   let weighted = 0;
   let totalPhonemes = 0;
+  let scorable = 0; // คำที่มีหน่วยเสียงอ้างอิง (คำที่ไม่มีให้เทียบไม่นับเป็นความผิดของผู้พูด)
 
   for (const g of groups) {
     const refOps = g.ops.filter((o) => o.refIndex !== undefined);
@@ -40,23 +41,27 @@ export function scoreAlignment(groups: readonly WordAlignment[], options: Scorin
     const base = refOps.reduce((sum, o) => sum + opScore(o.type), 0) / n;
     const score = 100 * Math.max(0, base - insertions * cfg.insertionPenalty);
     const lastRefIndex = refOps[n - 1]!.refIndex;
-    const tips = refOps.flatMap((o) => {
-      const tip = feedbackForOp(o, { word: g.word, isFinal: o.refIndex === lastRefIndex });
-      return tip === null ? [] : [tip];
-    });
+    const spoken = refOps.filter((o) => o.type !== 'del').length / n >= cfg.spokenThreshold;
+    const tips = spoken
+      ? refOps.flatMap((o) => {
+          const tip = feedbackForOp(o, { word: g.word, isFinal: o.refIndex === lastRefIndex });
+          return tip === null ? [] : [tip];
+        })
+      : [notSpokenTip(g.word)];
     words.push({
       word: g.word,
       score,
       phonemes: refOps.map((o) => ({ expected: o.ref!, heard: o.hyp ?? null, score: 100 * opScore(o.type) })),
-      spoken: refOps.filter((o) => o.type !== 'del').length / n >= cfg.spokenThreshold,
+      spoken,
       tips,
     });
     weighted += score * n;
     totalPhonemes += n;
+    scorable++;
   }
 
   const accuracy = totalPhonemes === 0 ? 0 : weighted / totalPhonemes;
-  const completeness = words.length === 0 ? 0 : (100 * words.filter((w) => w.spoken).length) / words.length;
+  const completeness = scorable === 0 ? 0 : (100 * words.filter((w) => w.spoken).length) / scorable;
   const overall = cfg.accuracyWeight * accuracy + cfg.completenessWeight * completeness;
   return { overall, accuracy, completeness, words };
 }

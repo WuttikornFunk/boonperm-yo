@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { normalizeModelOutput } from '../arpabet';
 import type { ReferenceWord } from '../g2p';
 import { alignPhonemes, groupByWord } from './align';
+import { SCORING } from '../../../game/config';
 import { scoreAlignment } from './score';
+import { DEFAULT_SCORING_CONFIG } from './scoringConfig';
 import type { ScoringOptions } from './scoringConfig';
 
 const sym = (s: string) => [...s];
@@ -89,6 +91,24 @@ describe('scoreAlignment: completeness และคำที่ไม่ได�
   });
 });
 
+describe('scoreAlignment: คำที่ไม่ได้พูดและคำที่ไม่มีหน่วยเสียงอ้างอิง', () => {
+  it('คำที่ไม่ได้พูดเลยได้ tip เดียว (not-spoken) ไม่ไล่ทุกหน่วยเสียง', () => {
+    const r = assess(NEED_CALL, 'nid');
+    expect(r.words[1]!.tips.map((t) => t.kind)).toEqual(['not-spoken']);
+    expect(r.words[1]!.tips[0]!.expected).toBeNull();
+    expect(r.words[0]!.tips).toEqual([]);
+  });
+
+  it('คำที่ไม่มีหน่วยเสียงอ้างอิงไม่ทำให้ completeness ลด', () => {
+    const perfect = groupByWord(alignPhonemes(['n'], ['n']), [{ word: 'a', start: 0, end: 1 }]);
+    const r = scoreAlignment([...perfect, { word: 'ghost', ops: [] }]);
+    expect(r.completeness).toBe(100);
+    expect(r.accuracy).toBe(100);
+    expect(r.words[1]).toMatchObject({ word: 'ghost', score: 0, spoken: false });
+    expect(scoreAlignment([{ word: 'ghost', ops: [] }]).completeness).toBe(0);
+  });
+});
+
 describe('scoreAlignment: config', () => {
   it('ปรับน้ำหนัก accuracy/completeness ได้', () => {
     const r = assess(NEED_CALL, 'nid', { accuracyWeight: 1, completenessWeight: 0 });
@@ -96,6 +116,18 @@ describe('scoreAlignment: config', () => {
   });
   it('ปรับโทษเสียงเกินได้', () => {
     expect(assess([['need', 'nid']], 'nidh', { insertionPenalty: 0.5 }).words[0]!.score).toBe(50);
+  });
+  it('ค่า undefined ใน options ไม่ทับค่าเริ่มต้น (ไม่เป็น NaN)', () => {
+    const r = assess(NEED_CALL, 'nidkɔl', {
+      accuracyWeight: undefined,
+      spokenThreshold: undefined,
+      phonemeScore: { near: undefined },
+    });
+    expect(r.overall).toBe(100);
+    expect(assess([['the', 'ðə']], 'ðɪ', { phonemeScore: { near: undefined } }).words[0]!.score).toBe(75);
+  });
+  it('ค่าเริ่มต้นมาจาก SCORING ใน src/game/config.ts', () => {
+    expect(DEFAULT_SCORING_CONFIG).toEqual(SCORING);
   });
   it('ปรับคะแนนของ near ได้', () => {
     expect(assess([['the', 'ðə']], 'ðɪ', { phonemeScore: { near: 0 } }).words[0]!.score).toBe(50);
