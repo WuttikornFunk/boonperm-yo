@@ -13,6 +13,7 @@
     "validate-content": "tsx scripts/validate-content.ts"
   },
   "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
     "comlink": "^4.4.2",
     "dexie": "^4.4.7",
     "kokoro-js": "^1.2.1",
