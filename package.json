@@ -10,7 +10,8 @@
     "typecheck": "tsc -b",
     "test": "vitest",
     "test:ci": "vitest run --passWithNoTests",
-    "validate-content": "tsx scripts/validate-content.ts"
+    "validate-content": "tsx scripts/validate-content.ts",
+    "build:cmudict": "tsx scripts/build-cmudict.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",
