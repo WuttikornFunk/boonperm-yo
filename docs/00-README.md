@@ -21,11 +21,13 @@
 | `04-data-model-and-content.md` | Schema ของเนื้อหาและ IndexedDB |
 | `05-pronunciation-engine.md` | ระบบให้คะแนนการออกเสียง (หัวใจของโปรเจกต์) |
 | `06-game-and-progression.md` | ด่าน ดาว แรงก์ เหรียญ การ์ดแชร์ |
-| `07-tracks-exam-career.md` | สาย IT และสาย TOEIC |
+| `07-tracks-exam-career.md` | ภาพรวมสาย IT และสาย TOEIC (รายละเอียดอยู่ไฟล์ 15–16) |
 | `08-roadmap-sprints.md` | ภาพรวม Sprint และ checklist |
 | `09-project-structure.md` | โครงโฟลเดอร์ + ข้อตกลงในการเขียนโค้ด |
 | `10-testing-and-metrics.md` | การทดสอบและการวัดผล |
 | `11-risks-and-licenses.md` | ความเสี่ยงและลิขสิทธิ์ |
+| `15-levels-and-toeic-curriculum.md` | ระบบ 4 ระดับ + หลักสูตร TOEIC (เป้า ≥ 650) |
+| `16-career-tracks.md` | สายอาชีพ: IT, บริการ/การบิน/โรงแรม, ธุรกิจ, วิศวกร, ครู |
 
 ## ภาพรวมวิธีทำงาน
 
