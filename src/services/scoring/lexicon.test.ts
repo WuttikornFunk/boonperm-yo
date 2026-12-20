@@ -43,4 +43,11 @@ describe('loadCmudict', () => {
     await expect(loadCmudict(json({ need: 'N IY1 D' }) as typeof fetch)).rejects.toThrow(/รูปแบบ/);
     await expect(loadCmudict(json({ need: [1] }) as typeof fetch)).rejects.toThrow(/รูปแบบ/);
   });
+
+  it('ตรวจทุกรายการ ไม่ใช่แค่ต้นไฟล์ (ไฟล์เสียท้ายไฟล์ต้องไม่ผ่าน)', async () => {
+    const body: Record<string, unknown> = {};
+    for (let i = 0; i < 50; i++) body[`w${i}`] = ['AH0'];
+    body.zzz = 'ไม่ใช่รายการ';
+    await expect(loadCmudict(json(body) as typeof fetch)).rejects.toThrow(/รูปแบบ/);
+  });
 });

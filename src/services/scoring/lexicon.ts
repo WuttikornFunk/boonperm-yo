@@ -5,10 +5,9 @@ export const CMUDICT_URL = '/data/cmudict.json';
 
 function isLexicon(data: unknown): data is Lexicon {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return false;
-  const entries = Object.entries(data);
-  if (entries.length === 0) return false;
-  // ตรวจตัวอย่างไม่กี่รายการพอ (ไฟล์มี 126,000 คำ ไม่ต้องไล่ทั้งหมดทุกครั้ง)
-  return entries.slice(0, 5).every(([, v]) => Array.isArray(v) && v.every((p) => typeof p === 'string'));
+  const values = Object.values(data);
+  // ตรวจทุกรายการ (126,000 คำ ใช้เวลาไม่กี่มิลลิวินาที) ไฟล์เสียตรงไหนก็รู้ตั้งแต่โหลด ไม่ไปพังตอน g2p
+  return values.length > 0 && values.every((v) => Array.isArray(v) && v.every((p) => typeof p === 'string'));
 }
 
 /** โหลดพจนานุกรม CMUdict (คำ → คำอ่าน ARPAbet) ที่ build ไว้ — ข้อความ error บอกวิธีแก้เมื่อไฟล์ไม่มี */

@@ -20,7 +20,12 @@ export class LocalPronunciationScorer implements PronunciationScorer {
   private readonly extra: Lexicon;
   private readonly options: ScoringOptions;
   private lexicon: Lexicon | null = null;
-  private loading: Promise<void> | null = null;
+  // แยกการโหลดสองฝั่ง เพื่อให้ลองใหม่ได้เฉพาะฝั่งที่ล้มเหลว (ไม่ดาวน์โหลดฝั่งที่สำเร็จแล้วซ้ำ)
+  private lexiconLoading: Promise<void> | null = null;
+  private recognizerLoading: Promise<void> | null = null;
+  private recognizerLoaded = false;
+  private readonly progressListeners = new Set<(p: TtsProgress) => void>();
+  private lastProgress: TtsProgress | null = null;
 
   constructor(
     recognizer: PhonemeRecognizer,
@@ -38,22 +43,49 @@ export class LocalPronunciationScorer implements PronunciationScorer {
     return this.lexicon !== null && this.recognizer.isReady();
   }
 
-  /** โหลดโมเดลและพจนานุกรมพร้อมกัน เรียกซ้ำได้ (โหลดครั้งเดียว) ถ้าล้มเหลวเรียกใหม่ได้ */
+  /**
+   * โหลดโมเดลและพจนานุกรมพร้อมกัน เรียกซ้ำได้ (แต่ละฝั่งโหลดครั้งเดียว ฝั่งที่ล้มเหลวลองใหม่ได้)
+   * ผู้เรียกหลายคนได้ความคืบหน้าเหมือนกัน (รวมที่เกิดขึ้นก่อนเรียก) และถ้าโมเดลเคยพร้อมแล้วหลุด
+   * (เช่น worker ถูก dispose) การเรียก load() อีกครั้งจะโหลดใหม่
+   */
   load(opts: { onProgress?: (p: TtsProgress) => void } = {}): Promise<void> {
-    this.loading ??= this.doLoad(opts).catch((e: unknown) => {
-      this.loading = null;
-      throw e;
-    });
-    return this.loading;
-  }
-
-  private async doLoad(opts: { onProgress?: (p: TtsProgress) => void }): Promise<void> {
-    await Promise.all([
-      this.recognizer.load(opts),
-      this.loadLexicon().then((lex) => {
+    if (this.recognizerLoaded && !this.recognizer.isReady()) {
+      this.recognizerLoading = null;
+      this.recognizerLoaded = false;
+      this.lastProgress = null;
+    }
+    const { onProgress } = opts;
+    if (onProgress) {
+      this.progressListeners.add(onProgress);
+      if (this.lastProgress) onProgress(this.lastProgress);
+    }
+    this.lexiconLoading ??= this.loadLexicon()
+      .then((lex) => {
         this.lexicon = lex;
-      }),
-    ]);
+      })
+      .catch((e: unknown) => {
+        this.lexiconLoading = null;
+        throw e;
+      });
+    this.recognizerLoading ??= this.recognizer
+      .load({
+        onProgress: (p) => {
+          this.lastProgress = p;
+          this.progressListeners.forEach((l) => l(p));
+        },
+      })
+      .then(() => {
+        this.recognizerLoaded = true;
+      })
+      .catch((e: unknown) => {
+        this.recognizerLoading = null;
+        throw e;
+      });
+    return Promise.all([this.lexiconLoading, this.recognizerLoading])
+      .then(() => undefined)
+      .finally(() => {
+        if (onProgress) this.progressListeners.delete(onProgress);
+      });
   }
 
   async assess(audio16k: Float32Array, referenceText: string): Promise<ScorerResult> {
