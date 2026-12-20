@@ -20,3 +20,9 @@ export const SCORING = {
   accuracyWeight: 0.8,
   completenessWeight: 0.2,
 } as const;
+
+/** หน้า /practice (#14) */
+export const PRACTICE = {
+  /** parse พจนานุกรมบน main thread เกินค่านี้ (ms) → ควรย้ายเข้า worker (CLAUDE.md ข้อ 5: งาน > 50 ms) */
+  maxParseMs: 50,
+} as const;

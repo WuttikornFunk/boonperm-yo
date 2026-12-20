@@ -7,6 +7,7 @@ export function Layout() {
         <Link to="/" className="text-lg font-bold">บุญเพิ่ม Yo</Link>
         <nav className="flex gap-3 text-sm text-slate-300">
           <Link to="/">แผนที่</Link>
+          <Link to="/practice">ฝึกพูด</Link>
           <Link to="/me">โปรไฟล์</Link>
           <Link to="/settings">ตั้งค่า</Link>
           <Link to="/lab/tts">Lab</Link>
