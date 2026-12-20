@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { Layout } from './Layout';
+import { withErrorBoundary } from './withErrorBoundary';
 import { MapPage } from '@/pages/MapPage';
 import { MePage } from '@/pages/MePage';
 import { SettingsPage } from '@/pages/SettingsPage';
@@ -11,7 +12,7 @@ export const router = createBrowserRouter([
   {
     element: <Layout />,
     hydrateFallbackElement: <p className="p-6 text-slate-400">กำลังโหลด…</p>,
-    children: [
+    children: withErrorBoundary([
       { path: '/', element: <MapPage /> },
       {
         path: '/practice',
@@ -23,6 +24,6 @@ export const router = createBrowserRouter([
       { path: '/lab/tts', element: <TtsLabPage /> },
       { path: '/lab/record', element: <RecordLabPage /> },
       { path: '/lab/phoneme', element: <PhonemeLabPage /> },
-    ],
+    ]),
   },
 ]);

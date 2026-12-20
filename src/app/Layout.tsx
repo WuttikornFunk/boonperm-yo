@@ -1,6 +1,7 @@
-import { Link, Outlet } from 'react-router-dom';
+import { Link, Outlet, useNavigation } from 'react-router-dom';
 
 export function Layout() {
+  const navigation = useNavigation();
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <header className="flex items-center gap-4 border-b border-slate-800 px-6 py-3">
@@ -14,6 +15,7 @@ export function Layout() {
         </nav>
       </header>
       <main className="mx-auto max-w-3xl p-6">
+        {navigation.state === 'loading' && <p className="mb-3 text-sm text-slate-400">กำลังโหลดหน้า…</p>}
         <Outlet />
       </main>
     </div>

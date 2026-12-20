@@ -9,6 +9,9 @@ import type { ScoredWord } from '@/services/scoring/local/score';
 /** คำที่มีหน่วยเสียงอ้างอิงจริง = คำที่ให้คะแนนได้ (คำที่ไม่รู้จักไม่นับเป็นความผิดของผู้พูด) */
 const isScorable = (w: ScoredWord): boolean => (w.phonemes?.length ?? 0) > 0;
 
+/** ข้อความที่ให้คะแนนได้ต้องมีตัวอักษรอังกฤษหรือตัวเลขอย่างน้อยหนึ่งตัว (ไทย/เครื่องหมายล้วนไม่มีคำให้เทียบ) */
+export const hasSpeakableText = (text: string): boolean => /[a-z0-9]/i.test(text);
+
 export type EmptyReason = 'empty-text' | 'no-known-words' | 'not-spoken';
 
 /**
@@ -26,7 +29,7 @@ export function emptyReason(a: Pick<LocalAssessment, 'words' | 'unknownWords'>):
 export function emptyReasonMessage(reason: EmptyReason, unknownWords: readonly string[]): string {
   switch (reason) {
     case 'empty-text':
-      return 'ยังไม่มีประโยคให้ให้คะแนน พิมพ์หรือเลือกประโยคก่อน';
+      return 'ไม่พบคำภาษาอังกฤษให้ให้คะแนน พิมพ์หรือเลือกประโยคภาษาอังกฤษก่อน';
     case 'no-known-words':
       return `ไม่พบคำเหล่านี้ในพจนานุกรม จึงให้คะแนนไม่ได้: ${unknownWords.join(', ')}`;
     case 'not-spoken':

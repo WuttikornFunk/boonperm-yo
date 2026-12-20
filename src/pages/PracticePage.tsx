@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { worlds } from '@/content/loader';
 import { db, recordWeakSpots } from '@/db';
 import { AudioRecorder, MAX_RECORD_MS } from '@/services/audio/record';
+import type { RecordingResult } from '@/services/audio/record';
 import { micErrorMessage } from '@/services/audio/micError';
-import { playPcm } from '@/services/audio/play';
+import { playPcm, unlockAudio } from '@/services/audio/play';
 import { loadCmudict } from '@/services/scoring/lexicon';
 import { LocalPronunciationScorer } from '@/services/scoring/local/scorer';
 import type { ScorerResult } from '@/services/scoring/local/scorer';
@@ -16,7 +17,7 @@ import { ModelGate } from './practice/ModelGate';
 import { ResultView } from './practice/ResultView';
 import { timedFetch } from './practice/timing';
 import type { LexiconTimings } from './practice/timing';
-import { collectPracticeItems, emptyReason, weakSpotKeys } from './practice/view';
+import { collectPracticeItems, emptyReason, hasSpeakableText, weakSpotKeys } from './practice/view';
 
 interface Attempt {
   n: number;
@@ -67,7 +68,7 @@ export function PracticePage() {
   }, []);
 
   const busy = busyLabel !== null;
-  const noText = text.trim() === '';
+  const noText = !hasSpeakableText(text);
 
   async function run(label: string, fn: () => Promise<void>, mic = false) {
     setError(null);
@@ -96,8 +97,12 @@ export function PracticePage() {
 
   const onListen = () =>
     run('กำลังสร้างเสียงต้นแบบ…', async () => {
+      unlockAudio(); // ต้องทำก่อน await ใดๆ (iOS Safari ผูกการเล่นเสียงกับจังหวะที่ผู้ใช้กด)
       if (!ttsReady) {
-        await tts.current!.load({ device: 'wasm' });
+        await tts.current!.load({
+          device: 'wasm',
+          onProgress: (p) => setBusyLabel(`กำลังโหลดโมเดลเสียงต้นแบบ… ${p.pct.toFixed(0)}%`),
+        });
         setTtsReady(true);
       }
       let m = modelAudio.current;
@@ -111,6 +116,7 @@ export function PracticePage() {
 
   const onPlayMine = () =>
     run('กำลังเล่นเสียงของคุณ…', async () => {
+      unlockAudio();
       if (myAudio.current) await playPcm(myAudio.current, 16000);
     });
 
@@ -130,12 +136,23 @@ export function PracticePage() {
     await run(
       'กำลังให้คะแนน…',
       async () => {
-        const rec = await recorder.current!.stop();
+        let rec: RecordingResult;
+        try {
+          rec = await recorder.current!.stop();
+        } catch (e) {
+          throw new Error(micErrorMessage(e)); // เฉพาะขั้นอัดเสียงเท่านั้นที่ใช้ข้อความเรื่องไมค์
+        }
         myAudio.current = rec.audio;
         setHasMyAudio(true);
         const reference = recordedFor.current;
         const t0 = performance.now();
-        const result = await scorer.current!.assess(rec.audio, reference);
+        let result: ScorerResult;
+        try {
+          result = await scorer.current!.assess(rec.audio, reference);
+        } catch (e) {
+          // เช่น worker หน่วยความจำไม่พอบนมือถือ ต้องไม่ถูกเข้าใจว่าเป็นปัญหาไมค์
+          throw new Error(`ให้คะแนนไม่สำเร็จ: ${e instanceof Error ? e.message : String(e)}`);
+        }
         const totalMs = performance.now() - t0;
         setAttempt((a) => ({ n: (a?.n ?? 0) + 1, result, reference }));
         setTimings((t) => ({
@@ -153,7 +170,6 @@ export function PracticePage() {
           }
         }
       },
-      true,
     );
   }
 
@@ -218,7 +234,8 @@ export function PracticePage() {
             <span className="text-xs text-slate-400">อัดได้ไม่เกิน {MAX_RECORD_MS / 1000} วินาที</span>
             {busy && <span className="text-sm text-slate-300">{busyLabel}</span>}
           </div>
-          {!ttsReady && <p className="text-xs text-slate-500">กด “ฟังต้นแบบ” ครั้งแรกจะโหลดโมเดลเสียงต้นแบบเพิ่มด้วย</p>}
+          {!ttsReady && <p className="text-xs text-slate-500">กด “ฟังต้นแบบ” ครั้งแรกจะโหลดโมเดลเสียงต้นแบบเพิ่มด้วย (ไม่ทราบขนาดแน่ชัด ควรใช้ Wi-Fi)</p>}
+          {text.trim() !== '' && noText && <p className="text-xs text-amber-300">ต้องมีตัวอักษรภาษาอังกฤษหรือตัวเลขอย่างน้อยหนึ่งตัวจึงจะให้คะแนนได้</p>}
         </>
       )}
 

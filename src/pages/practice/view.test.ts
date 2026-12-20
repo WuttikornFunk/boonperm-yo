@@ -3,7 +3,7 @@ import type { World } from '@/content/schema';
 import type { Lexicon } from '@/services/scoring/cmudict';
 import { assessFromPhonemeText } from '@/services/scoring/local/assess';
 import type { ScoredWord } from '@/services/scoring/local/score';
-import { collectPracticeItems, emptyReason, emptyReasonMessage, noTipExplanation, summarize, weakSpotKeys } from './view';
+import { collectPracticeItems, emptyReason, emptyReasonMessage, hasSpeakableText, noTipExplanation, summarize, weakSpotKeys } from './view';
 
 const lex: Lexicon = {
   please: ['P L IY1 Z'],
@@ -175,5 +175,21 @@ describe('noTipExplanation: คำที่ไม่มี tip ต้องอ�
     const a = assessFromPhonemeText('cat', 'kætktkæt', { cat: ['K AE1 T'] });
     expect(a.words[0]!.tips).toEqual([]);
     expect(noTipExplanation(a.words[0]!)).toContain('เสียงเกิน');
+  });
+});
+
+describe('hasSpeakableText: ข้อความที่ให้คะแนนได้ต้องมีตัวอักษรอังกฤษหรือตัวเลข', () => {
+  it('ประโยคภาษาอังกฤษ → true', () => expect(hasSpeakableText('Please call Stella.')).toBe(true));
+  it('มีตัวเลขอย่างเดียว → true', () => expect(hasSpeakableText('42')).toBe(true));
+  it('ว่างหรือเว้นวรรค → false', () => {
+    expect(hasSpeakableText('')).toBe(false);
+    expect(hasSpeakableText('   ')).toBe(false);
+  });
+  it('ภาษาไทยหรือเครื่องหมายล้วน → false (ไม่ปล่อยให้อัดแล้วเพิ่งมาบอกว่าให้คะแนนไม่ได้)', () => {
+    expect(hasSpeakableText('สวัสดี')).toBe(false);
+    expect(hasSpeakableText('...')).toBe(false);
+  });
+  it('ข้อความ empty-text บอกว่าไม่พบคำภาษาอังกฤษ', () => {
+    expect(emptyReasonMessage('empty-text', [])).toContain('ภาษาอังกฤษ');
   });
 });
