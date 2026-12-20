@@ -3,7 +3,7 @@ import type { World } from '@/content/schema';
 import type { Lexicon } from '@/services/scoring/cmudict';
 import { assessFromPhonemeText } from '@/services/scoring/local/assess';
 import type { ScoredWord } from '@/services/scoring/local/score';
-import { collectPracticeItems, emptyReason, emptyReasonMessage, summarize, weakSpotKeys } from './view';
+import { collectPracticeItems, emptyReason, emptyReasonMessage, noTipExplanation, summarize, weakSpotKeys } from './view';
 
 const lex: Lexicon = {
   please: ['P L IY1 Z'],
@@ -141,4 +141,39 @@ describe('collectPracticeItems', () => {
     ]);
   });
   it('ไม่มีโลก → รายการว่าง', () => expect(collectPracticeItems([])).toEqual([]));
+});
+
+describe('noTipExplanation: คำที่ไม่มี tip ต้องอธิบายให้ตรงกับสี', () => {
+  const full = (score: number, phonemeScores: number[]): ScoredWord => ({
+    word: 'cat',
+    score,
+    spoken: true,
+    tips: [],
+    phonemes: phonemeScores.map((s) => ({ expected: 'k', heard: 'k', score: s })),
+  });
+
+  it('คำเขียว → ออกเสียงได้ดี', () => {
+    expect(noTipExplanation(full(100, [100, 100, 100]))).toContain('ออกเสียงได้ดี');
+  });
+
+  it('คำแดงที่ทุกหน่วยเสียงถูกแต่คะแนนตก (มีเสียงเกิน เช่น cat → kætktkæt) → บอกว่าได้ยินเสียงเกิน ไม่ใช่ "ได้ดี"', () => {
+    const t = noTipExplanation(full(50, [100, 100, 100]));
+    expect(t).toContain('เสียงเกิน');
+    expect(t).not.toContain('ออกเสียงได้ดี');
+  });
+
+  it('คำเหลืองที่มีหน่วยเสียงได้ครึ่งคะแนน (ใกล้เคียง) → บอกว่าใกล้เคียงแต่ยังไม่ชัด', () => {
+    expect(noTipExplanation(full(75, [100, 50, 100]))).toContain('ใกล้เคียง');
+  });
+
+  it('คำที่ไม่อยู่ในพจนานุกรม → บอกว่าไม่ได้ให้คะแนน', () => {
+    const unknown: ScoredWord = { word: 'zzzz', score: 0, spoken: false, tips: [], phonemes: [] };
+    expect(noTipExplanation(unknown)).toContain('ไม่อยู่ในพจนานุกรม');
+  });
+
+  it('ใช้ผลจริงจากท่อ: cat ที่โมเดลได้ยิน kætktkæt → อธิบายเรื่องเสียงเกิน', () => {
+    const a = assessFromPhonemeText('cat', 'kætktkæt', { cat: ['K AE1 T'] });
+    expect(a.words[0]!.tips).toEqual([]);
+    expect(noTipExplanation(a.words[0]!)).toContain('เสียงเกิน');
+  });
 });

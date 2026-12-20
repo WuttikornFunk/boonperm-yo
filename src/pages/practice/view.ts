@@ -34,6 +34,19 @@ export function emptyReasonMessage(reason: EmptyReason, unknownWords: readonly s
   }
 }
 
+/**
+ * ข้อความอธิบายตอนแตะคำที่ไม่มี tip (tip มีเฉพาะเสียงผิด/หาย) ต้องไม่ขัดกับสีของคำ
+ * - เขียว: ได้ดี  - ทุกหน่วยเสียงถูกแต่คะแนนตก: มีเสียงเกิน (พูดซ้ำ/เสียงรบกวน)  - อื่นๆ: เสียงใกล้เคียงแต่ยังไม่ชัด
+ */
+export function noTipExplanation(w: ScoredWord): string {
+  if (!isScorable(w)) return 'ไม่อยู่ในพจนานุกรม จึงไม่ได้ให้คะแนนคำนี้';
+  if (wordColor(w.score) === 'green') return 'ออกเสียงได้ดี ไม่มีข้อแนะนำ';
+  if ((w.phonemes ?? []).every((p) => p.score === 100)) {
+    return 'ได้ยินเสียงเกินจากที่ควรมี (พูดซ้ำหรือมีเสียงรบกวน) ลองพูดทีเดียวแล้วหยุด และอยู่ในที่เงียบ';
+  }
+  return 'ออกเสียงใกล้เคียงแล้ว แต่ยังไม่ชัด ลองฟังต้นแบบแล้วเลียนแบบอีกครั้ง';
+}
+
 export interface Summary {
   stars: Stars;
   hasRedWord: boolean;

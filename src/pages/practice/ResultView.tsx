@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { wordColor } from '@/game/stars';
 import type { WordColor } from '@/game/stars';
 import type { ScorerResult } from '@/services/scoring/local/scorer';
-import { emptyReason, emptyReasonMessage, summarize } from './view';
+import { emptyReason, emptyReasonMessage, noTipExplanation, summarize } from './view';
 
 const CHIP: Record<WordColor, string> = {
   green: 'border-emerald-500 bg-emerald-700',
@@ -68,7 +68,7 @@ export function ResultView({ result, reference }: Props) {
             {pickedWord.word} — {Math.round(pickedWord.score)} คะแนน
           </div>
           {pickedWord.tips.length === 0 ? (
-            <div className="text-slate-300">{(pickedWord.phonemes?.length ?? 0) > 0 ? 'ออกเสียงได้ดี ไม่มีข้อแนะนำ' : 'ไม่อยู่ในพจนานุกรม จึงไม่ได้ให้คะแนนคำนี้'}</div>
+            <div className="text-slate-300">{noTipExplanation(pickedWord)}</div>
           ) : (
             <ul className="list-disc space-y-1 pl-5 text-slate-200">
               {pickedWord.tips.map((t, k) => (
