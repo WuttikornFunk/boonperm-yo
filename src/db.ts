@@ -57,3 +57,13 @@ export async function saveStageResult(d: BoonpermDB, stageId: string, stars: num
     updatedAt: Date.now(),
   });
 }
+
+/** บวก misses ของจุดอ่อน (คีย์ เช่น "word:think", "phoneme:θ") คีย์ซ้ำในการเรียกเดียวนับครั้งเดียว */
+export async function recordWeakSpots(d: BoonpermDB, keys: Iterable<string>, now = Date.now()) {
+  const unique = [...new Set(keys)];
+  if (unique.length === 0) return;
+  await d.transaction('rw', d.weakSpots, async () => {
+    const prev = await d.weakSpots.bulkGet(unique);
+    await d.weakSpots.bulkPut(unique.map((key, i) => ({ key, misses: (prev[i]?.misses ?? 0) + 1, lastSeen: now })));
+  });
+}

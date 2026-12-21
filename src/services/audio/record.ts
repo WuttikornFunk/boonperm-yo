@@ -25,6 +25,8 @@ export class AudioRecorder {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private result: Promise<RecordingResult> | null = null;
   private startedAt = 0;
+  /** เพิ่มทุกครั้งที่ cleanup/dispose ใช้ตรวจว่า start() ที่รอสิทธิ์ไมค์อยู่ยังถูกต้องหรือถูกยกเลิกไปแล้ว */
+  private epoch = 0;
 
   get isRecording(): boolean {
     return this.rec?.state === 'recording';
@@ -38,15 +40,22 @@ export class AudioRecorder {
   async start(opts: { onLimit?: () => void } = {}): Promise<void> {
     if (this.isRecording) throw new Error('กำลังอัดเสียงอยู่แล้ว');
     this.cleanup();
+    const epoch = this.epoch;
 
     if (!navigator.mediaDevices?.getUserMedia) {
       const e = new Error('mediaDevices unavailable');
       e.name = 'SecurityError';
       throw e;
     }
-    this.stream = await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true },
     });
+    if (epoch !== this.epoch) {
+      // ถูก dispose (เช่น ผู้ใช้ออกจากหน้า) หรือเริ่มอัดใหม่ระหว่างที่รอสิทธิ์ไมค์ → ปล่อยไมค์ทันที ไม่เริ่มอัด
+      stream.getTracks().forEach((t) => t.stop());
+      throw Object.assign(new Error('การอัดเสียงถูกยกเลิก'), { name: 'AbortError' });
+    }
+    this.stream = stream;
 
     const mimeType = pickMimeType((t) => MediaRecorder.isTypeSupported(t));
     const rec = new MediaRecorder(this.stream, mimeType ? { mimeType } : undefined);
@@ -108,6 +117,7 @@ export class AudioRecorder {
   }
 
   private cleanup(): void {
+    this.epoch++;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.releaseStream();
