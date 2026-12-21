@@ -12,16 +12,21 @@ const isScorable = (w: ScoredWord): boolean => (w.phonemes?.length ?? 0) > 0;
 /** ข้อความที่ให้คะแนนได้ต้องมีตัวอักษรอังกฤษหรือตัวเลขอย่างน้อยหนึ่งตัว (ไทย/เครื่องหมายล้วนไม่มีคำให้เทียบ) */
 export const hasSpeakableText = (text: string): boolean => /[a-z0-9]/i.test(text);
 
-export type EmptyReason = 'empty-text' | 'no-known-words' | 'not-spoken';
+export type EmptyReason = 'empty-text' | 'no-known-words' | 'no-speech' | 'not-spoken';
 
 /**
  * ผลที่ "ให้คะแนนไม่ได้/ไม่มีความหมาย" ต้องบอกผู้ใช้ให้ตรงสาเหตุ ไม่ใช่ขึ้นคะแนน 0 เฉยๆ
  * - empty-text: ยังไม่มีประโยค  - no-known-words: ไม่มีคำไหนอยู่ในพจนานุกรม (ไม่ใช่ความผิดผู้พูด)
- * - not-spoken: มีคำให้คะแนนได้แต่ไม่มีคำไหนถูกพูดเลย (เสียงเงียบ/ไมค์ไม่ติด)
+ * - no-speech: VAD ไม่พบเสียงพูดในคลิป จึงไม่ได้ส่งโมเดล (trim.speechFound = false)
+ * - not-spoken: ส่งโมเดลแล้วแต่ไม่มีคำไหนถูกพูดเลย (เสียงเบา/ไมค์ไม่ติด)
+ * ลำดับ: ถ้าประโยคเองให้คะแนนไม่ได้ ต้องแก้ประโยคก่อน (ไม่ว่าจะพูดหรือไม่) จึงมาก่อน no-speech
  */
-export function emptyReason(a: Pick<LocalAssessment, 'words' | 'unknownWords'>): EmptyReason | null {
+export function emptyReason(
+  a: Pick<LocalAssessment, 'words' | 'unknownWords'> & { trim?: { speechFound: boolean } },
+): EmptyReason | null {
   const scorable = a.words.filter(isScorable);
   if (scorable.length === 0) return a.unknownWords.length > 0 ? 'no-known-words' : 'empty-text';
+  if (a.trim?.speechFound === false) return 'no-speech';
   if (scorable.every((w) => !w.spoken)) return 'not-spoken';
   return null;
 }
@@ -32,6 +37,8 @@ export function emptyReasonMessage(reason: EmptyReason, unknownWords: readonly s
       return 'ไม่พบคำภาษาอังกฤษให้ให้คะแนน พิมพ์หรือเลือกประโยคภาษาอังกฤษก่อน';
     case 'no-known-words':
       return `ไม่พบคำเหล่านี้ในพจนานุกรม จึงให้คะแนนไม่ได้: ${unknownWords.join(', ')}`;
+    case 'no-speech':
+      return 'ไม่ได้ยินเสียงพูด ลองพูดให้ดังขึ้นหรือเข้าใกล้ไมค์';
     case 'not-spoken':
       return 'ไม่ได้ยินเสียงพูด ลองอัดใหม่ให้ใกล้ไมค์ขึ้นหรือพูดให้ดังขึ้น';
   }

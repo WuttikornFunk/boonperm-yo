@@ -52,13 +52,52 @@ describe('emptyReason: แยก "ให้คะแนนไม่ได้" �
   });
 });
 
+describe('emptyReason: ผลของ VAD (no-speech) และลำดับความสำคัญ', () => {
+  const noSpeech = { speechFound: false };
+  const heardSomething = { speechFound: true };
+
+  it('VAD ไม่พบเสียงพูด → no-speech', () => {
+    const a = assessFromPhonemeText('need', '', lex);
+    expect(emptyReason({ ...a, trim: noSpeech })).toBe('no-speech');
+  });
+
+  it('no-speech ชนะ not-spoken (ผลเดียวกันที่ไม่มีข้อมูล VAD จะเป็น not-spoken)', () => {
+    const a = assessFromPhonemeText('need', '', lex);
+    expect(emptyReason(a)).toBe('not-spoken');
+    expect(emptyReason({ ...a, trim: noSpeech })).toBe('no-speech');
+  });
+
+  it('VAD พบเสียงพูดแต่โมเดลไม่ได้ยินสักคำ → ยังเป็น not-spoken', () => {
+    const a = assessFromPhonemeText('need', '', lex);
+    expect(emptyReason({ ...a, trim: heardSomething })).toBe('not-spoken');
+  });
+
+  it('empty-text ชนะ no-speech แม้ VAD ไม่พบเสียงพูด (ประโยคเองให้คะแนนไม่ได้ ต้องแก้ประโยคก่อน)', () => {
+    const a = assessFromPhonemeText('', '', lex);
+    expect(emptyReason({ ...a, trim: noSpeech })).toBe('empty-text');
+  });
+
+  it('no-known-words ชนะ no-speech แม้ VAD ไม่พบเสียงพูด', () => {
+    const a = assessFromPhonemeText('zzzz qqqq', '', lex);
+    expect(emptyReason({ ...a, trim: noSpeech })).toBe('no-known-words');
+  });
+
+  it('พูดครบและ VAD พบเสียงพูด → null', () => {
+    const a = assessFromPhonemeText('Please call', 'pliz kɑl', lex);
+    expect(emptyReason({ ...a, trim: heardSomething })).toBeNull();
+  });
+});
+
 describe('emptyReasonMessage', () => {
   it('no-known-words แสดงรายชื่อคำที่ไม่รู้จัก', () => {
     expect(emptyReasonMessage('no-known-words', ['zzzz', 'qqqq'])).toContain('zzzz, qqqq');
   });
+  it('no-speech บอกให้พูดดังขึ้นหรือเข้าใกล้ไมค์', () => {
+    expect(emptyReasonMessage('no-speech', [])).toBe('ไม่ได้ยินเสียงพูด ลองพูดให้ดังขึ้นหรือเข้าใกล้ไมค์');
+  });
   it('แต่ละกรณีมีข้อความภาษาไทยไม่ซ้ำกัน', () => {
-    const m = (['empty-text', 'no-known-words', 'not-spoken'] as const).map((r) => emptyReasonMessage(r, []));
-    expect(new Set(m).size).toBe(3);
+    const m = (['empty-text', 'no-known-words', 'no-speech', 'not-spoken'] as const).map((r) => emptyReasonMessage(r, []));
+    expect(new Set(m).size).toBe(4);
   });
 });
 
