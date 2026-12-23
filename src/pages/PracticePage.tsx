@@ -12,7 +12,8 @@ import { Wav2Vec2PhonemeRecognizer } from '@/services/scoring/wav2vec2';
 import { KokoroTtsEngine } from '@/services/tts/kokoro';
 import type { TtsProgress } from '@/services/tts/types';
 import { DebugPanel } from './practice/DebugPanel';
-import type { Timings } from './practice/DebugPanel';
+import { timingsFromAttempt } from './practice/debugFormat';
+import type { Timings } from './practice/debugFormat';
 import { ModelGate } from './practice/ModelGate';
 import { ResultView } from './practice/ResultView';
 import { timedFetch } from './practice/timing';
@@ -155,13 +156,7 @@ export function PracticePage() {
         }
         const totalMs = performance.now() - t0;
         setAttempt((a) => ({ n: (a?.n ?? 0) + 1, result, reference }));
-        setTimings((t) => ({
-          ...t,
-          inferenceMs: result.inferenceMs,
-          assessMs: Math.max(0, totalMs - result.inferenceMs),
-          audioSec: rec.durationSec,
-          heard: result.heard,
-        }));
+        setTimings((t) => ({ ...t, ...timingsFromAttempt({ result, rec, totalMs }) }));
         if (emptyReason(result) === null) {
           try {
             await recordWeakSpots(db, weakSpotKeys(result.words));

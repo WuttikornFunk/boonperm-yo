@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AudioRecorder, MAX_RECORD_MS, pickMimeType } from './record';
+import { AudioRecorder, MAX_RECORD_MS, pickMimeType, readMicSettings } from './record';
 
 describe('pickMimeType', () => {
   it('Chrome/Edge: เลือก webm+opus ก่อน', () => {
@@ -93,6 +93,122 @@ describe('AudioRecorder: dispose ระหว่างรอสิทธิ์�
       expect(created).toBe(1);
       expect(rec.isRecording).toBe(true);
       rec.dispose();
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe('readMicSettings', () => {
+  const streamOf = (settings: unknown) =>
+    ({ getAudioTracks: () => [{ getSettings: () => settings }] }) as unknown as MediaStream;
+
+  it('อ่านเฉพาะ autoGainControl / echoCancellation / noiseSuppression (ไม่เอา deviceId หรือค่าอื่น)', () => {
+    const s = readMicSettings(
+      streamOf({ autoGainControl: true, echoCancellation: true, noiseSuppression: false, deviceId: 'abc', sampleRate: 48000 }),
+    );
+    expect(s).toEqual({ autoGainControl: true, echoCancellation: true, noiseSuppression: false });
+  });
+
+  it('ค่าที่เบราว์เซอร์ไม่รายงานจะไม่ถูกใส่ในผล', () => {
+    expect(readMicSettings(streamOf({ noiseSuppression: true }))).toEqual({ noiseSuppression: true });
+  });
+
+  it('ไม่มี track / ไม่มี getSettings / ไม่มี getAudioTracks → undefined', () => {
+    expect(readMicSettings({ getAudioTracks: () => [] } as unknown as MediaStream)).toBeUndefined();
+    expect(readMicSettings({ getAudioTracks: () => [{}] } as unknown as MediaStream)).toBeUndefined();
+    expect(readMicSettings({} as unknown as MediaStream)).toBeUndefined();
+  });
+
+  it('getSettings โยน error → undefined (การอ่านค่าไม่ทำให้การอัดล้ม)', () => {
+    const s = { getAudioTracks: () => [{ getSettings: () => { throw new Error('boom'); } }] } as unknown as MediaStream;
+    expect(readMicSettings(s)).toBeUndefined();
+  });
+});
+
+describe('AudioRecorder: ค่าการตั้งค่าไมค์ที่เบราว์เซอร์ใช้จริง', () => {
+  /** จำลองไมค์ + MediaRecorder + การถอดรหัสเสียง 1 วินาทีที่ 16 kHz พอให้ start()/stop() ทำงานครบใน Node */
+  function recordingEnv(track: object, constraintsSeen: unknown[] = [], withAudioTracks = true) {
+    const stream = { getTracks: () => [track], ...(withAudioTracks && { getAudioTracks: () => [track] }) } as unknown as MediaStream;
+    return stubGlobals({
+      navigator: {
+        mediaDevices: {
+          getUserMedia: async (c: unknown) => {
+            constraintsSeen.push(c);
+            return stream;
+          },
+        },
+      },
+      MediaRecorder: class {
+        static isTypeSupported = () => true;
+        state = 'inactive';
+        mimeType = 'audio/webm';
+        ondataavailable: unknown = null;
+        onstop: (() => void) | null = null;
+        start() {
+          this.state = 'recording';
+        }
+        stop() {
+          this.state = 'inactive';
+          queueMicrotask(() => this.onstop?.());
+        }
+      },
+      AudioContext: class {
+        decodeAudioData = async () => ({ length: 16_000, sampleRate: 16_000, duration: 1, numberOfChannels: 1 });
+        close = async () => {};
+      },
+      OfflineAudioContext: class {
+        destination = {};
+        createBufferSource() {
+          return { buffer: null, connect() {}, start() {} };
+        }
+        startRendering = async () => ({ getChannelData: () => new Float32Array(16_000).fill(0.1) });
+      },
+    });
+  }
+
+  it('stop() คืนค่าที่อ่านไว้ก่อนหยุด track (หลังหยุดแล้วเบราว์เซอร์อาจคืนค่าว่าง)', async () => {
+    let stopped = false;
+    const track = {
+      stop: () => {
+        stopped = true;
+      },
+      getSettings: () => (stopped ? {} : { autoGainControl: true, echoCancellation: true, noiseSuppression: false, deviceId: 'x' }),
+    };
+    const restore = recordingEnv(track);
+    try {
+      const rec = new AudioRecorder();
+      await rec.start();
+      const r = await rec.stop();
+      expect(stopped).toBe(true);
+      expect(r.micSettings).toEqual({ autoGainControl: true, echoCancellation: true, noiseSuppression: false });
+      expect(r.audio).toHaveLength(16_000);
+    } finally {
+      restore();
+    }
+  });
+
+  it('ขอค่าจากไมค์เหมือนเดิม: ไม่ใส่ autoGainControl (อ่านค่าอย่างเดียว ไม่เปลี่ยนค่าที่ขอ)', async () => {
+    const seen: unknown[] = [];
+    const restore = recordingEnv({ stop() {}, getSettings: () => ({}) }, seen);
+    try {
+      const rec = new AudioRecorder();
+      await rec.start();
+      await rec.stop();
+      expect(seen).toEqual([{ audio: { echoCancellation: true, noiseSuppression: true } }]);
+    } finally {
+      restore();
+    }
+  });
+
+  it('stream ที่ไม่มี getAudioTracks: ยังอัดและ stop ได้ และไม่มีฟิลด์ micSettings (Lab pages ไม่พัง)', async () => {
+    const restore = recordingEnv({ stop() {} }, [], false);
+    try {
+      const rec = new AudioRecorder();
+      await rec.start();
+      const r = await rec.stop();
+      expect('micSettings' in r).toBe(false);
+      expect(r.durationSec).toBe(1);
     } finally {
       restore();
     }
