@@ -5,18 +5,15 @@ import { AudioRecorder, MAX_RECORD_MS } from '@/services/audio/record';
 import type { RecordingResult } from '@/services/audio/record';
 import { micErrorMessage } from '@/services/audio/micError';
 import { playPcm, unlockAudio } from '@/services/audio/play';
-import { loadCmudict } from '@/services/scoring/lexicon';
-import { LocalPronunciationScorer } from '@/services/scoring/local/scorer';
+import { getScoringEngine } from '@/services/scoring/local/engine';
+import type { ScoringEngine } from '@/services/scoring/local/engine';
 import type { ScorerResult } from '@/services/scoring/local/scorer';
-import { Wav2Vec2PhonemeRecognizer } from '@/services/scoring/wav2vec2';
 import { KokoroTtsEngine } from '@/services/tts/kokoro';
 import type { TtsProgress } from '@/services/tts/types';
 import { DebugPanel } from './practice/DebugPanel';
 import type { Timings } from './practice/DebugPanel';
 import { ModelGate } from './practice/ModelGate';
 import { ResultView } from './practice/ResultView';
-import { timedFetch } from './practice/timing';
-import type { LexiconTimings } from './practice/timing';
 import { collectPracticeItems, emptyReason, hasSpeakableText, weakSpotKeys } from './practice/view';
 
 interface Attempt {
@@ -25,15 +22,16 @@ interface Attempt {
   reference: string;
 }
 
+const loadTimings = (e: ScoringEngine): Timings => ({
+  modelLoadSec: e.modelLoadSec,
+  lexFetchMs: e.lexTimings.fetchMs,
+  lexParseMs: e.lexTimings.parseMs,
+});
+
 /** โหมดฝึกอิสระ (#14): เลือกประโยคจากบทเรียนหรือพิมพ์เอง ฟังต้นแบบ อัดเสียง แล้วดูคะแนนรายคำ */
 export function PracticePage() {
-  const recognizer = useRef<Wav2Vec2PhonemeRecognizer | null>(null);
-  recognizer.current ??= new Wav2Vec2PhonemeRecognizer();
-  const lexTimings = useRef<LexiconTimings>({ fetchMs: null, parseMs: null });
-  const scorer = useRef<LocalPronunciationScorer | null>(null);
-  scorer.current ??= new LocalPronunciationScorer(recognizer.current, () =>
-    loadCmudict(timedFetch((input, init) => fetch(input, init), lexTimings.current)),
-  );
+  // engine อยู่ตลอดอายุแท็บ (#33): ออกจากหน้านี้แล้วโมเดลยังอยู่ ไม่ต้องโหลดใหม่
+  const engine = getScoringEngine();
   const tts = useRef<KokoroTtsEngine | null>(null);
   tts.current ??= new KokoroTtsEngine();
   const recorder = useRef<AudioRecorder | null>(null);
@@ -46,7 +44,8 @@ export function PracticePage() {
   const items = useMemo(() => collectPracticeItems(worlds), []);
   const [pickedId, setPickedId] = useState('');
   const [text, setText] = useState('Please call Stella.');
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(() => engine.isReady());
+  const [modelLoading, setModelLoading] = useState(() => engine.isLoading());
   const [progress, setProgress] = useState<TtsProgress | null>(null);
   const [ttsReady, setTtsReady] = useState(false);
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
@@ -54,18 +53,49 @@ export function PracticePage() {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [hasMyAudio, setHasMyAudio] = useState(false);
-  const [timings, setTimings] = useState<Timings>({});
+  const [timings, setTimings] = useState<Timings>(() => (engine.isReady() ? loadTimings(engine) : {}));
 
   useEffect(() => {
-    const r = recognizer.current!;
+    // ไม่ dispose โมเดลให้คะแนน (เป็นของทั้งแท็บ) ทิ้งเฉพาะของที่เป็นของหน้านี้
     const t = tts.current!;
     const rec = recorder.current!;
     return () => {
-      r.dispose();
       t.dispose();
       rec.dispose();
     };
   }, []);
+
+  useEffect(() => {
+    // กลับเข้าหน้านี้ระหว่างที่การโหลดที่ผู้ใช้กดไว้ยังไม่เสร็จ: เกาะความคืบหน้าต่อ ไม่เริ่มดาวน์โหลดใหม่
+    // (ถ้าไม่ได้กำลังโหลด จะไม่เริ่มโหลดเอง) ใน StrictMode effect รันสองรอบ แต่มีผู้ฟังที่ active แค่ตัวเดียว
+    if (!engine.isLoading()) {
+      // การโหลดอาจจบ (สำเร็จหรือล้มเหลว) ระหว่าง render แรกกับตอน effect ทำงาน: ปรับ state ให้ตรงกับ engine
+      // ไม่งั้น modelLoading ค้างเป็น true และกดปุ่มไม่ได้ (ยังไม่เริ่มโหลดเอง)
+      setModelLoading(false);
+      if (engine.isReady()) {
+        setReady(true);
+        setTimings((t) => ({ ...t, ...loadTimings(engine) }));
+      }
+      return;
+    }
+    let active = true;
+    engine
+      .load({ onProgress: (p) => active && setProgress(p) })
+      .then(() => {
+        if (!active) return;
+        setReady(true);
+        setTimings((t) => ({ ...t, ...loadTimings(engine) }));
+      })
+      .catch((e: unknown) => {
+        if (active) setError(e instanceof Error ? e.message : String(e));
+      })
+      .finally(() => {
+        if (active) setModelLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [engine]);
 
   const busy = busyLabel !== null;
   const noText = !hasSpeakableText(text);
@@ -84,15 +114,14 @@ export function PracticePage() {
 
   const onLoad = () =>
     run('กำลังโหลดโมเดล…', async () => {
-      const t0 = performance.now();
-      await scorer.current!.load({ onProgress: setProgress });
-      setReady(true);
-      setTimings((t) => ({
-        ...t,
-        modelLoadSec: (performance.now() - t0) / 1000,
-        lexFetchMs: lexTimings.current.fetchMs,
-        lexParseMs: lexTimings.current.parseMs,
-      }));
+      setModelLoading(true);
+      try {
+        await engine.load({ onProgress: setProgress });
+        setReady(true);
+        setTimings((t) => ({ ...t, ...loadTimings(engine) }));
+      } finally {
+        setModelLoading(false);
+      }
     });
 
   const onListen = () =>
@@ -148,7 +177,7 @@ export function PracticePage() {
         const t0 = performance.now();
         let result: ScorerResult;
         try {
-          result = await scorer.current!.assess(rec.audio, reference);
+          result = await engine.scorer.assess(rec.audio, reference);
         } catch (e) {
           // เช่น worker หน่วยความจำไม่พอบนมือถือ ต้องไม่ถูกเข้าใจว่าเป็นปัญหาไมค์
           throw new Error(`ให้คะแนนไม่สำเร็จ: ${e instanceof Error ? e.message : String(e)}`);
@@ -181,7 +210,7 @@ export function PracticePage() {
       </p>
 
       {!ready ? (
-        <ModelGate loading={busyLabel === 'กำลังโหลดโมเดล…'} progress={progress} onLoad={() => void onLoad()} />
+        <ModelGate loading={modelLoading} progress={progress} onLoad={() => void onLoad()} />
       ) : (
         <>
           <div className="space-y-2">
