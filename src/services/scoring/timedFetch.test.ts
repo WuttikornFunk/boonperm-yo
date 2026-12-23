@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadCmudict } from '@/services/scoring/lexicon';
-import { timedFetch } from './timing';
-import type { LexiconTimings } from './timing';
+import { timedFetch } from './timedFetch';
+import type { LexiconTimings } from './timedFetch';
 
 const sink = (): LexiconTimings => ({ fetchMs: null, parseMs: null });
 
